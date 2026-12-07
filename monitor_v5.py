@@ -125,17 +125,14 @@ async def main():
     print("확인한 회차:", len(current))
     print("오류:", len(errors))
 
-    if errors or not current:
+    if not current:
         raise RuntimeError(
             "검사 결과가 불완전하여 알림과 상태 저장을 중단합니다."
         )
 
-    if previous is None:
-        save_json(OUTPUT / "changes.json", [])
-        save_json(STATE_FILE, current)
-        print("V5 첫 실행: 기준 상태 생성 완료")
-        print("첫 실행에서는 이메일을 발송하지 않습니다.")
-        return
+    if errors:
+        print("부분 검사 오류: 확인된 회차는 계속 비교합니다.")
+    previous = previous or {}
 
     changes = []
 
@@ -148,7 +145,7 @@ async def main():
 
         if old == "sold_out":
             change_type = "sold_out_to_candidate"
-        elif old is None:
+        elif old is None or old == "unknown":
             change_type = "new_candidate"
         else:
             continue
@@ -169,6 +166,8 @@ async def main():
         print("새로운 예약 가능 후보 없음")
 
     # 발송 실패 시 상태를 갱신하지 않아 다음 실행에 재시도
+    if errors:
+        current = {**previous, **current}
     save_json(STATE_FILE, current)
     print("V5 상태 저장 완료")
 
