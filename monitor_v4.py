@@ -130,7 +130,7 @@ async def read_slots(page):
     """)
 
 
-async def inspect():
+async def inspect_once():
     found = {}
     errors = []
     today = datetime.now(KST).date().isoformat()
@@ -255,6 +255,26 @@ async def inspect():
             await browser.close()
 
     return found, errors
+
+
+async def inspect():
+    last_error = None
+    best = ({}, [])
+    for attempt in range(3):
+        try:
+            found, errors = await inspect_once()
+            if not errors and found:
+                return found, errors
+            if len(found) >= len(best[0]):
+                best = (found, errors)
+        except Exception as exc:
+            last_error = exc
+            print(f"예약 페이지 검사 실패 ({attempt + 1}/3): {exc}")
+        if attempt < 2:
+            await asyncio.sleep(5 * (attempt + 1))
+    if best[0]:
+        return best
+    return {}, best[1] or [str(last_error or "예약 회차 없음: 페이지 상태 확인 필요")]
 
 
 async def main():
