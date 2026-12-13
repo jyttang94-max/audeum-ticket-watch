@@ -4,6 +4,7 @@ import json
 import os
 import re
 import smtplib
+import time
 from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
@@ -175,15 +176,47 @@ async def inspect_once():
             exhibition = page.locator(
                 ".exhibition-item.exhibition"
             ).filter(has_text="정음")
+            calendar = page.locator(
+                "#datepicker_reserve .ui-datepicker-calendar"
+            )
 
             await exhibition.wait_for(
                 state="visible", timeout=90000
             )
-            await exhibition.click()
 
-            await page.locator(
-                "#datepicker_reserve .ui-datepicker-calendar"
-            ).wait_for(timeout=30000)
+            # 전시 선택 클릭도 대기열을 거칠 수 있어(클릭하면 다시 대기열
+            # 페이지가 내려오는 경우가 있음), 달력이 뜰 때까지
+            # 기다렸다 → 새로고침 → 다시 클릭을 몇 번 반복한다.
+            for attempt in range(2):
+                try:
+                    await exhibition.click()
+                    await calendar.wait_for(timeout=30000)
+                    break
+                except Exception as exc:
+                    print(
+                        f"달력 표시 실패 ({attempt + 1}/2): {exc}"
+                    )
+
+                    if attempt == 1:
+                        raise
+
+                    print(
+                        "대기열 페이지 감지: 새로고침 후 전시를 다시 선택합니다."
+                    )
+                    await page.wait_for_timeout(8000)
+
+                    try:
+                        await page.reload(
+                            wait_until="domcontentloaded",
+                            timeout=45000,
+                        )
+                    except Exception as reload_exc:
+                        print(f"대기열 새로고침 실패: {reload_exc}")
+                        raise exc
+
+                    await exhibition.wait_for(
+                        state="visible", timeout=45000
+                    )
 
             for month_index in range(MAX_MONTHS):
                 dates = await available_dates(page)
@@ -282,6 +315,7 @@ async def inspect_once():
 async def inspect():
     last_error = None
     best = ({}, [])
+    started = time.monotonic()
     for attempt in range(3):
         try:
             found, errors = await inspect_once()
@@ -293,6 +327,12 @@ async def inspect():
             last_error = exc
             print(f"예약 페이지 검사 실패 ({attempt + 1}/3): {exc}")
         if attempt < 2:
+            if time.monotonic() - started > 12 * 60:
+                print(
+                    "시간 예산(12분)을 넘겨 남은 재시도를 건너뜁니다. "
+                    "대기열이 길게 걸리는 시간대로 보입니다."
+                )
+                break
             await asyncio.sleep(20 * (attempt + 1))
     if best[0]:
         return best
