@@ -126,9 +126,24 @@ async def main():
     print("오류:", len(errors))
 
     if not current:
-        raise RuntimeError(
-            "검사 결과가 불완전하여 알림과 상태 저장을 중단합니다."
+        # 대기열(NetFunnel)/타임아웃으로 이번 회차를 못 읽은 것을 실행 실패로
+        # 처리하지 않는다. 기존 상태를 그대로 두고 다음 실행에서 다시 본다.
+        print(
+            "WARN: 이번 검사는 대기열·타임아웃으로 회차를 읽지 못했습니다. "
+            "상태는 그대로 두고 정상 종료합니다."
         )
+        print(
+            "::warning::오디움 예약 페이지 검사 미완료(대기열/타임아웃) — "
+            "상태 유지, 실패 아님"
+        )
+
+        if previous is not None:
+            save_json(STATE_FILE, previous)
+        elif not STATE_FILE.exists():
+            STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            save_json(STATE_FILE, {})
+
+        return
 
     if errors:
         print("부분 검사 오류: 확인된 회차는 계속 비교합니다.")

@@ -150,12 +150,34 @@ async def inspect_once():
                 timeout=60000,
             )
 
+            # 사이트가 한국형 접속제어(NetFunnel) 대기열 페이지를 먼저
+            # 돌려주는 경우가 있어, 전시 목록이 보일 때까지 잠시 기다리며
+            # 새로고침한다. 대기열 통과 후에는 정상 페이지가 내려온다.
+            for attempt in range(3):
+                if await page.locator(".exhibition-item").count():
+                    break
+
+                print(
+                    "대기열 페이지 감지: "
+                    f"{attempt + 1}/3 — 5초 뒤 새로고침합니다."
+                )
+                await page.wait_for_timeout(5000)
+
+                try:
+                    await page.reload(
+                        wait_until="domcontentloaded",
+                        timeout=60000,
+                    )
+                except Exception as exc:
+                    print(f"대기열 새로고침 실패: {exc}")
+                    break
+
             exhibition = page.locator(
                 ".exhibition-item.exhibition"
             ).filter(has_text="정음")
 
             await exhibition.wait_for(
-                state="visible", timeout=30000
+                state="visible", timeout=90000
             )
             await exhibition.click()
 
@@ -271,7 +293,7 @@ async def inspect():
             last_error = exc
             print(f"예약 페이지 검사 실패 ({attempt + 1}/3): {exc}")
         if attempt < 2:
-            await asyncio.sleep(5 * (attempt + 1))
+            await asyncio.sleep(20 * (attempt + 1))
     if best[0]:
         return best
     return {}, best[1] or [str(last_error or "예약 회차 없음: 페이지 상태 확인 필요")]
