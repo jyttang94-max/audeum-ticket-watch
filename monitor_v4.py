@@ -16,6 +16,8 @@ URL = "https://audeum.org/booking"
 STATE_FILE = Path("state/audeum_state_v4.json")
 OUTPUT = Path("inspection_v4")
 OUTPUT.mkdir(exist_ok=True)
+# 진단용 화면 저장 위치. V5에서 실행할 때는 V5 결과 폴더로 바꿔 쓴다.
+DEBUG_DIR = OUTPUT
 STATE_FILE.parent.mkdir(exist_ok=True)
 
 MAX_MONTHS = 3
@@ -195,8 +197,8 @@ async def inspect_once():
                 # 왜 달력이 안 뜨는지(대기열 대기 페이지인지 등) 나중에
                 # 확인할 수 있게 당시 화면을 남긴다.
                 try:
-                    OUTPUT.mkdir(parents=True, exist_ok=True)
-                    dump = OUTPUT / "debug_after_click.html"
+                    DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+                    dump = DEBUG_DIR / "debug_after_click.html"
                     dump.write_text(
                         await page.content(), encoding="utf-8"
                     )

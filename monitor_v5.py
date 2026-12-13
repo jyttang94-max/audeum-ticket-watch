@@ -9,6 +9,11 @@ from zoneinfo import ZoneInfo
 
 from monitor_v4 import inspect, save_json
 
+import monitor_v4
+
+# 진단용 화면은 V5 결과 폴더(inspection_v5)에 남겨 artifact로 받아볼 수 있게 한다.
+monitor_v4.DEBUG_DIR = Path("inspection_v5")
+
 URL = "https://audeum.org/booking"
 KST = ZoneInfo("Asia/Seoul")
 
