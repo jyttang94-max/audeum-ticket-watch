@@ -188,7 +188,23 @@ async def inspect_once():
             # 넉넉히 기다린다. 새로고침하면 대기열이 처음부터 다시 시작되므로
             # 이 안에서 재시도하지 않고 바깥 재시도에 맡긴다.
             await exhibition.click()
-            await calendar.wait_for(timeout=90000)
+
+            try:
+                await calendar.wait_for(timeout=90000)
+            except Exception:
+                # 왜 달력이 안 뜨는지(대기열 대기 페이지인지 등) 나중에
+                # 확인할 수 있게 당시 화면을 남긴다.
+                try:
+                    OUTPUT.mkdir(parents=True, exist_ok=True)
+                    dump = OUTPUT / "debug_after_click.html"
+                    dump.write_text(
+                        await page.content(), encoding="utf-8"
+                    )
+                    print(f"디버그: 클릭 후 URL {page.url}")
+                    print(f"디버그: 페이지 내용을 {dump}에 저장했습니다.")
+                except Exception as dump_exc:
+                    print(f"디버그 저장 실패: {dump_exc}")
+                raise
 
             for month_index in range(MAX_MONTHS):
                 dates = await available_dates(page)
