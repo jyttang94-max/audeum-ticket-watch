@@ -184,39 +184,11 @@ async def inspect_once():
                 state="visible", timeout=90000
             )
 
-            # 전시 선택 클릭도 대기열을 거칠 수 있어(클릭하면 다시 대기열
-            # 페이지가 내려오는 경우가 있음), 달력이 뜰 때까지
-            # 기다렸다 → 새로고침 → 다시 클릭을 몇 번 반복한다.
-            for attempt in range(2):
-                try:
-                    await exhibition.click()
-                    await calendar.wait_for(timeout=30000)
-                    break
-                except Exception as exc:
-                    print(
-                        f"달력 표시 실패 ({attempt + 1}/2): {exc}"
-                    )
-
-                    if attempt == 1:
-                        raise
-
-                    print(
-                        "대기열 페이지 감지: 새로고침 후 전시를 다시 선택합니다."
-                    )
-                    await page.wait_for_timeout(8000)
-
-                    try:
-                        await page.reload(
-                            wait_until="domcontentloaded",
-                            timeout=45000,
-                        )
-                    except Exception as reload_exc:
-                        print(f"대기열 새로고침 실패: {reload_exc}")
-                        raise exc
-
-                    await exhibition.wait_for(
-                        state="visible", timeout=45000
-                    )
+            # 전시 선택 클릭도 대기열을 거칠 수 있어, 달력이 뜰 때까지
+            # 넉넉히 기다린다. 새로고침하면 대기열이 처음부터 다시 시작되므로
+            # 이 안에서 재시도하지 않고 바깥 재시도에 맡긴다.
+            await exhibition.click()
+            await calendar.wait_for(timeout=90000)
 
             for month_index in range(MAX_MONTHS):
                 dates = await available_dates(page)
